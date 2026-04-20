@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Team Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f4f4f2;color:#1a1a1a;height:100vh;overflow:hidden}
+#wrap{display:flex;flex-direction:column;height:100vh}
+#topbar{display:flex;align-items:center;justify-content:space-between;padding:11px 18px;background:#fff;border-bottom:1px solid #e4e4e0;flex-shrink:0;gap:10px}
+.tb-left h1{font-size:15px;font-weight:700;color:#111}
+.tb-left p{font-size:11px;color:#999;margin-top:1px}
+.tb-right{display:flex;gap:8px;align-items:center}
+.btn{background:#fff;border:1px solid #d4d4d0;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:500;cursor:pointer;color:#333;font-family:inherit;transition:background .15s}
+.btn:hover{background:#f4f4f2}
+.btn-primary{background:#1a73e8;color:#fff;border-color:#1a73e8}
+.btn-primary:hover{background:#1558b0}
+
+#date-bar{display:flex;align-items:center;gap:8px;padding:9px 18px;background:#f8f8f6;border-bottom:1px solid #e4e4e0;flex-shrink:0;flex-wrap:wrap}
+#date-bar label{font-size:11px;font-weight:600;color:#666}
+#date-bar input[type=date]{padding:5px 9px;border:1px solid #d0d0cc;border-radius:7px;font-size:12px;font-family:inherit;background:#fff;color:#111}
+#date-bar input[type=date]:focus{outline:none;border-color:#1a73e8}
+#clear-date-btn{font-size:11px;color:#999;cursor:pointer;text-decoration:underline;display:none}
+#clear-date-btn:hover{color:#d93025}
+#date-result{font-size:11px;color:#1a73e8;font-weight:500;display:none}
+
+#main{display:flex;flex:1;overflow:hidden}
+#map-area{flex:1;position:relative;overflow:hidden;background:#c9dff0}
+#map-area svg{width:100%;height:100%;display:block}
+.country{fill:#ddebd4;stroke:#b8d4ac;stroke-width:0.5}
+.graticule{fill:none;stroke:rgba(80,120,160,0.15);stroke-width:0.5}
+.pin-group{cursor:pointer}
+.pin-group.dimmed{opacity:0.22}
+.pin-group.highlighted .pin-ring{filter:drop-shadow(0 0 6px rgba(26,115,232,0.8))}
+.pin-ring{transition:r 0.15s ease}
+.pin-group:hover .pin-ring{r:20}
+#tooltip{position:absolute;background:#fff;border:1px solid #ddd;border-radius:10px;padding:11px 14px;font-size:12px;pointer-events:none;z-index:30;min-width:200px;display:none}
+.tt-name{font-size:13px;font-weight:700;color:#111;margin-bottom:6px}
+.tt-row{display:flex;align-items:center;gap:6px;color:#555;margin-top:4px;font-size:11px}
+.tt-sdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.tt-visa{color:#d97706;font-weight:600}
+.tt-vacation{color:#9d174d;font-weight:500}
+
+#sidebar{width:320px;display:flex;flex-direction:column;border-left:1px solid #e4e4e0;background:#fff;overflow:hidden}
+#sb-head{padding:10px 12px 8px;border-bottom:1px solid #e4e4e0}
+#search-input{width:100%;padding:7px 10px;border:1px solid #d0d0cc;border-radius:8px;font-size:13px;font-family:inherit;background:#f8f8f6;color:#111}
+#search-input:focus{outline:none;border-color:#1a73e8;background:#fff}
+#team-list{flex:1;overflow-y:auto;padding:10px 10px 4px}
+
+.card{border:1px solid #e8e8e4;border-radius:12px;padding:13px 14px;margin-bottom:9px;cursor:pointer;background:#fff;transition:all .2s}
+.card:hover{border-color:#1a73e8;background:#f8fbff}
+.card.highlighted{border-color:#1a73e8;background:#f0f5ff;box-shadow:0 0 0 2px rgba(26,115,232,0.15)}
+.card.dimmed{opacity:0.32}
+.card-top{display:flex;align-items:center;gap:11px}
+.avatar{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;overflow:hidden;background:#eee}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.card-info{flex:1;min-width:0}
+.card-name{font-size:14px;font-weight:700;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-loc{font-size:12px;color:#555;margin-top:2px;display:flex;align-items:center;gap:4px}
+/* Location dates — always shown under location */
+.card-loc-dates{font-size:11px;color:#888;margin-top:2px;padding-left:13px}
+/* Vacation block — pink, prominent */
+.card-vacation{margin-top:6px;background:#fdf2f8;border:1px solid #f9a8d4;border-radius:8px;padding:6px 10px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:#9d174d}
+.card-visa{font-size:11px;color:#1a50a0;margin-top:5px;font-weight:600;display:flex;align-items:center;gap:5px;background:#e8f0fe;border:1px solid #c7d9f8;border-radius:7px;padding:4px 9px;width:fit-content}
+.card-pills{margin-top:9px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pill{font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+.pill-status{display:flex;align-items:center;gap:4px}
+.pill-available{background:#e6f4ea;color:#1e6e3a}
+.pill-vacation{background:#fce7f3;color:#9d174d}
+.pill-proj{background:#f4f4f2;color:#555;border:1px solid #e4e4e0}
+.sdot{width:6px;height:6px;border-radius:50%;flex-shrink:0;display:inline-block}
+#add-btn{margin:2px 10px 12px;padding:9px;text-align:center;border:1px dashed #ccc;border-radius:10px;font-size:12px;color:#999;cursor:pointer}
+#add-btn:hover{background:#f4f4f2}
+
+.legend{position:absolute;bottom:14px;left:14px;background:rgba(255,255,255,0.95);border:1px solid #ddd;border-radius:8px;padding:8px 12px}
+.leg-title{font-size:10px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.leg-row{display:flex;align-items:center;gap:6px;font-size:11px;color:#555;margin-top:3px}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.3);display:none;align-items:center;justify-content:center;z-index:200}
+.modal{background:#fff;border-radius:14px;padding:22px 24px;width:370px;max-width:95vw;max-height:92vh;overflow-y:auto;border:1px solid #ddd}
+.modal h2{font-size:15px;font-weight:700;color:#111;margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{font-size:11px;font-weight:600;color:#666;display:block;margin-bottom:4px}
+.field input,.field select{width:100%;padding:8px 10px;border:1px solid #d0d0cc;border-radius:8px;font-size:13px;color:#111;background:#fff;font-family:inherit}
+.field input:focus,.field select:focus{outline:none;border-color:#1a73e8;box-shadow:0 0 0 2px rgba(26,115,232,0.12)}
+.hint{font-size:10px;color:#aaa;font-weight:400;margin-left:3px}
+.field-row{display:flex;gap:10px}
+.field-row .field{flex:1}
+
+/* Location slots block — up to 5 location entries */
+#loc-slots-wrap{margin-bottom:12px}
+#loc-slots-wrap .ls-header{font-size:11px;font-weight:700;color:#1a50a0;margin-bottom:8px;display:flex;align-items:center;gap:5px;justify-content:space-between}
+.loc-slot{background:#f8fbff;border:1px solid #d8e4f5;border-radius:10px;padding:10px 12px;margin-bottom:8px;position:relative;transition:all .18s}
+.loc-slot.filled{background:#f0f5ff;border-color:#c7d9f8}
+.loc-slot.current{background:#fffbea;border-color:#f0c070;box-shadow:0 0 0 2px rgba(217,119,6,0.12)}
+.loc-slot-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;gap:8px}
+.loc-slot-num{font-size:10px;font-weight:700;color:#1a50a0;text-transform:uppercase;letter-spacing:.06em}
+.loc-slot.current .loc-slot-num{color:#92400e}
+.loc-slot-badge{font-size:9px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #f0c070;border-radius:10px;padding:2px 8px;text-transform:uppercase;letter-spacing:.06em;display:none}
+.loc-slot.current .loc-slot-badge{display:inline-block}
+.loc-slot-clear{font-size:10px;color:#bbb;cursor:pointer;text-decoration:underline;user-select:none;margin-left:auto}
+.loc-slot-clear:hover{color:#d93025}
+.loc-slot .city-wrap{margin-bottom:7px;position:relative}
+.loc-slot .field-row{display:flex;gap:8px}
+.loc-slot .field-row .field{flex:1;margin-bottom:0}
+.loc-slot input[type=text]{width:100%;padding:7px 9px;border:1px solid #d0d0cc;border-radius:7px;font-size:12px;color:#111;background:#fff;font-family:inherit}
+.loc-slot input[type=text]:focus{outline:none;border-color:#1a73e8;box-shadow:0 0 0 2px rgba(26,115,232,0.12)}
+.loc-slot input[type=date]{width:100%;padding:6px 8px;border:1px solid #d0d0cc;border-radius:7px;font-size:12px;color:#111;background:#fff;font-family:inherit}
+.loc-slot input[type=date]:focus{outline:none;border-color:#1a73e8}
+.loc-slot .field label{font-size:10px;font-weight:600;color:#666;display:block;margin-bottom:3px}
+
+/* Vessel + Transit fields inside a slot */
+.slot-extras{display:flex;gap:8px;margin-bottom:7px}
+.slot-extras .field{flex:1;margin-bottom:0}
+.slot-extras label{font-size:10px;font-weight:600;color:#666;display:block;margin-bottom:3px}
+.slot-extras .label-vessel{color:#0e7490}
+.slot-extras .label-transit{color:#92400e}
+.slot-extras input{width:100%;padding:6px 8px;border:1px solid #d0d0cc;border-radius:7px;font-size:12px;color:#111;background:#fff;font-family:inherit}
+.slot-extras .inp-vessel{border-color:#a5dfe6;background:#f0fcfe}
+.slot-extras .inp-vessel:focus{outline:none;border-color:#0e7490;box-shadow:0 0 0 2px rgba(14,116,144,0.12)}
+.slot-extras .inp-transit{border-color:#f0c070;background:#fffbea}
+.slot-extras .inp-transit:focus{outline:none;border-color:#d97706;box-shadow:0 0 0 2px rgba(217,119,6,0.12)}
+
+/* Card chips for vessel / transit */
+.card-vessel{font-size:11px;color:#0e7490;margin-top:5px;font-weight:600;display:flex;align-items:center;gap:5px;background:#ecfeff;border:1px solid #a5dfe6;border-radius:7px;padding:4px 9px;width:fit-content}
+.card-transit{font-size:11px;color:#92400e;margin-top:5px;font-weight:600;display:flex;align-items:center;gap:5px;background:#fffbea;border:1px solid #f0c070;border-radius:7px;padding:4px 9px;width:fit-content}
+
+/* Sidebar card — multi-location indicator */
+.card-loc-count{display:inline-block;margin-left:6px;background:#e8f0fe;color:#1a50a0;font-weight:700;padding:1px 7px;border-radius:20px;font-size:10px}
+.card-loc-next{font-size:10px;color:#888;margin-top:3px;padding-left:13px;font-style:italic}
+
+/* Vacation date block — only when vacation selected */
+#vacation-dates{background:#fdf2f8;border:1px solid #f9a8d4;border-radius:10px;padding:12px 14px;margin-bottom:12px;display:none}
+#vacation-dates .vac-label{font-size:11px;font-weight:700;color:#9d174d;margin-bottom:10px;display:flex;align-items:center;gap:5px}
+#vacation-dates .field{margin-bottom:0}
+#vacation-dates .field label{color:#9d174d}
+#vacation-dates .field input{border-color:#f9a8d4}
+#vacation-dates .field input:focus{border-color:#db2777;box-shadow:0 0 0 2px rgba(219,39,119,0.12)}
+
+.field-visa input{border-color:#f0c070}
+.field-visa input:focus{border-color:#d97706;box-shadow:0 0 0 2px rgba(217,119,6,0.15)}
+.field-visa label{color:#92400e}
+
+.city-wrap{position:relative}
+.city-dropdown{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #d0d0cc;border-radius:8px;z-index:50;max-height:200px;overflow-y:auto;display:none;margin-top:3px;box-shadow:0 4px 12px rgba(0,0,0,0.08)}
+.city-option{padding:10px 12px;font-size:13px;cursor:pointer;color:#111;border-bottom:1px solid #f4f4f2}
+.city-option:last-child{border-bottom:none}
+.city-option:hover{background:#f0f5ff}
+.city-option .city-sub{font-size:10px;color:#aaa;margin-top:1px}
+.city-loading{padding:10px 12px;font-size:12px;color:#aaa}
+.city-section-label{padding:6px 12px 3px;font-size:10px;font-weight:700;color:#bbb;text-transform:uppercase;letter-spacing:.05em;background:#fafafa}
+
+.photo-section{margin-bottom:14px}
+.photo-preview-wrap{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.photo-preview{width:54px;height:54px;border-radius:50%;overflow:hidden;background:#f0f0ee;border:2px solid #e0e0dc;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.photo-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-preview-initials{font-size:15px;font-weight:700;color:#bbb}
+.photo-options{display:flex;flex-direction:column;gap:5px;flex:1}
+.upload-btn-label{display:block;padding:7px 12px;background:#f4f4f2;border:1px solid #d0d0cc;border-radius:8px;font-size:12px;font-weight:500;color:#333;cursor:pointer;text-align:center}
+.upload-btn-label:hover{background:#e8e8e4}
+#photo-file-input{display:none}
+.photo-divider{font-size:11px;color:#ccc;text-align:center}
+.photo-url-input{width:100%;padding:7px 10px;border:1px solid #d0d0cc;border-radius:8px;font-size:12px;color:#111;font-family:inherit}
+.photo-url-input:focus{outline:none;border-color:#1a73e8}
+.clear-photo-link{font-size:11px;color:#bbb;cursor:pointer;text-decoration:underline;display:none}
+.clear-photo-link:hover{color:#d93025}
+
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.btn-danger{color:#d93025;border-color:#f5b7b1}
+.btn-danger:hover{background:#fdf2f0}
+.form-error{font-size:11px;color:#d93025;margin-top:4px;display:none}
+.manage-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #e8e8e4;border-radius:10px;margin-bottom:7px;cursor:pointer;transition:all .15s}
+.manage-item:hover{border-color:#1a73e8;background:#f8fbff}
+.mi-info{flex:1;min-width:0}
+.mi-name{font-size:13px;font-weight:700;color:#111}
+.mi-loc{font-size:11px;color:#888;margin-top:1px}
+</style>
+<script src="https://ajax.googleapis.com/ajax/libs/d3js/7.9.0/d3.min.js"></script>
+<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+</head>
+<body>
+<div id="wrap">
+  <div id="topbar">
+    <div class="tb-left">
+      <h1>Team Tracker</h1>
+      <p id="count-label">Loading...</p>
+    </div>
+    <div class="tb-right">
+      <span id="cloud-status" style="font-size:11px;font-weight:500;display:none;margin-right:4px"></span>
+      <button class="btn" id="cloud-btn" onclick="openCloudSetup()" title="Cloud sync settings">&#9729; Cloud</button>
+      <button class="btn" onclick="exportSnapshot()" style="color:#1e6e3a;border-color:#a8d5b5;font-weight:600" title="Download file with latest data baked in">&#11015; Export</button>
+      <button class="btn" onclick="openManage()">Edit team</button>
+      <button class="btn btn-primary" onclick="pulseAll()">&#9654; Locate all</button>
+    </div>
+  </div>
+
+  <div id="date-bar">
+    <label>Show who is available on:</label>
+    <input type="date" id="filter-date"/>
+    <button class="btn btn-primary" onclick="applyDateFilter()" style="padding:5px 11px;font-size:12px">Filter</button>
+    <span id="clear-date-btn" onclick="clearDateFilter()">Clear</span>
+    <span id="date-result"></span>
+  </div>
+
+  <div id="main">
+    <div id="map-area">
+      <svg id="map-svg" viewBox="0 0 960 500"></svg>
+      <div class="legend">
+        <div class="leg-title">Status</div>
+        <div class="leg-row"><span class="sdot" style="background:#2e9e4f"></span>Available</div>
+        <div class="leg-row"><span class="sdot" style="background:#db2777"></span>Vacation</div>
+      </div>
+      <div id="tooltip"></div>
+    </div>
+    <div id="sidebar">
+      <div id="sb-head">
+        <input type="text" id="search-input" placeholder="Search by name..." oninput="handleSearch(this.value)"/>
+      </div>
+      <div id="team-list"></div>
+      <div id="add-btn" onclick="openMember(null)">+ Add member</div>
+    </div>
+  </div>
+</div>
+
+<!-- Cloud setup modal -->
+<div class="modal-overlay" id="cloud-modal">
+  <div class="modal" style="width:400px">
+    <h2>&#9729; Cloud sync setup</h2>
+    <p style="font-size:12px;color:#555;margin-bottom:14px;line-height:1.6">
+      Connect to <strong>JSONBin.io</strong> (free) so your whole team sees the same live data from any device.
+    </p>
+
+    <div style="background:#f8f8f6;border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:#444;line-height:1.7">
+      <strong>Quick setup (2 min):</strong><br>
+      1. Go to <a href="https://jsonbin.io" target="_blank" style="color:#1a73e8">jsonbin.io</a> → Sign up free<br>
+      2. Click your profile icon → <strong>API Keys</strong> → copy your <strong>Master Key</strong><br>
+      3. Paste it below and click Connect
+    </div>
+
+    <div class="field">
+      <label>JSONBin Master Key</label>
+      <input id="setup-api-key" type="password" placeholder="Paste your Master Key here..." style="font-family:monospace"/>
+    </div>
+
+    <div class="field" id="bin-id-field" style="display:none">
+      <label>Bin ID <span class="hint">(auto-filled after first connect)</span></label>
+      <input id="setup-bin-id" placeholder="auto-generated" readonly style="background:#f4f4f2;color:#888"/>
+    </div>
+
+    <div id="cloud-modal-status" style="font-size:12px;margin-bottom:8px;display:none;padding:8px 12px;border-radius:8px"></div>
+
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="cloud-disconnect-btn" style="display:none" onclick="disconnectCloud()">Disconnect</button>
+      <button class="btn" onclick="closeModal('cloud-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="connectCloud()">Connect &amp; sync</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manage modal -->
+<div class="modal-overlay" id="manage-modal">
+  <div class="modal" style="width:390px">
+    <h2>Edit team</h2>
+    <div id="manage-list" style="max-height:320px;overflow-y:auto;margin-bottom:12px"></div>
+    <div style="padding-top:10px;border-top:1px solid #eee">
+      <button class="btn btn-primary" onclick="closeModal('manage-modal');openMember(null)" style="width:100%">+ Add new member</button>
+    </div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal('manage-modal')">Close</button></div>
+  </div>
+</div>
+
+<!-- Member modal -->
+<div class="modal-overlay" id="member-modal">
+  <div class="modal">
+    <h2 id="mm-title">Add member</h2>
+
+    <div class="photo-section">
+      <label style="font-size:11px;font-weight:600;color:#666;display:block;margin-bottom:6px">Photo</label>
+      <div class="photo-preview-wrap">
+        <div class="photo-preview" id="photo-preview"><span class="photo-preview-initials">?</span></div>
+        <div class="photo-options">
+          <label class="upload-btn-label" for="photo-file-input">&#128247; Upload from device</label>
+          <input type="file" id="photo-file-input" accept="image/*" onchange="handleFileUpload(event)"/>
+          <div class="photo-divider">— or paste a URL —</div>
+          <input type="text" class="photo-url-input" id="m-photo-url" placeholder="https://..." oninput="handleUrlInput(this.value)"/>
+          <span class="clear-photo-link" id="clear-photo-btn" onclick="clearPhoto()">Remove photo</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Name</label>
+      <input id="m-name" placeholder="Full name" oninput="updatePreviewInitials()" autocomplete="off"/>
+    </div>
+
+    <!-- Location slots — up to 5 entries, current one auto-highlighted -->
+    <div id="loc-slots-wrap">
+      <div class="ls-header">
+        <span>&#128205; Locations &amp; travel schedule <span class="hint" style="font-weight:400">— up to 5; current one shows on map</span></span>
+      </div>
+      <div id="loc-slots-list"></div>
+    </div>
+
+    <div class="field">
+      <label>Status</label>
+      <select id="m-status" onchange="toggleVacationDates(this.value)">
+        <option value="available">Available</option>
+        <option value="vacation">Vacation</option>
+      </select>
+    </div>
+
+    <!-- Vacation dates — only when vacation -->
+    <div id="vacation-dates">
+      <div class="vac-label">&#127958; Vacation dates</div>
+      <div class="field-row">
+        <div class="field"><label>From</label><input type="date" id="m-vac-from"/></div>
+        <div class="field"><label>To</label><input type="date" id="m-vac-to"/></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Project</label>
+      <input id="m-proj" placeholder="Project name" autocomplete="off"/>
+    </div>
+
+    <div class="field field-visa">
+      <label>&#128196; L1 Visa renewal date</label>
+      <input type="date" id="m-visa"/>
+    </div>
+
+    <div class="form-error" id="m-err">Please fill in Name and at least one Location.</div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="del-btn" style="display:none" onclick="deleteMember()">Delete</button>
+      <button class="btn" onclick="closeModal('member-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMember()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var editIdx = null;
+var currentPhotoData = '';
+var activeSearch = '';
+var activeDateFilter = null;
+
+var COLORS = [
+  {bg:'#ede9fe',fg:'#3730a3'},{bg:'#dcfce7',fg:'#166534'},{bg:'#fee2e2',fg:'#991b1b'},
+  {bg:'#fce7f3',fg:'#9d174d'},{bg:'#dbeafe',fg:'#1e40af'},{bg:'#ecfdf5',fg:'#065f46'},
+  {bg:'#fef3c7',fg:'#92400e'},{bg:'#fef2f2',fg:'#7f1d1d'},{bg:'#f0fdf4',fg:'#14532d'}
+];
+
+var MAX_LOCS = 5;
+
+var defaultTeam = [
+  {
+    "name": "Alex Torres",
+    "photo": "",
+    "project": "App Beta Test",
+    "status": "available",
+    "vacFrom": "",
+    "vacTo": "",
+    "visa": "2026-05-14",
+    "locations": [
+      {
+        "loc": "Miami, USA",
+        "lat": 25.76,
+        "lng": -80.19,
+        "from": "2026-01-01",
+        "to": "2026-06-30"
+      },
+      {
+        "loc": "Orlando, USA",
+        "lat": 28.54,
+        "lng": -81.38,
+        "from": "2026-07-01",
+        "to": "2026-12-31"
+      }
+    ]
+  },
+  {
+    "name": "Priya Singh",
+    "photo": "",
+    "project": "Fleet Monitor",
+    "status": "available",
+    "vacFrom": "",
+    "vacTo": "",
+    "visa": "",
+    "locations": [
+      {
+        "loc": "Mumbai, India",
+        "lat": 19.07,
+        "lng": 72.87,
+        "from": "2026-03-01",
+        "to": "2026-09-30"
+      }
+    ]
+  },
+  {
+    "name": "Jake Lee",
+    "photo": "",
+    "project": "Nav Systems",
+    "status": "vacation",
+    "vacFrom": "2026-06-01",
+    "vacTo": "2026-06-21",
+    "visa": "2026-11-30",
+    "locations": [
+      {
+        "loc": "Tokyo, Japan",
+        "lat": 35.68,
+        "lng": 139.69,
+        "from": "2026-04-01",
+        "to": "2026-07-15"
+      },
+      {
+        "loc": "Singapore",
+        "lat": 1.35,
+        "lng": 103.82,
+        "from": "2026-07-16",
+        "to": "2026-10-31"
+      }
+    ]
+  },
+  {
+    "name": "Sofia Melo",
+    "photo": "",
+    "project": "App Beta Test",
+    "status": "available",
+    "vacFrom": "",
+    "vacTo": "",
+    "visa": "",
+    "locations": [
+      {
+        "loc": "Lisbon, Portugal",
+        "lat": 38.71,
+        "lng": -9.13,
+        "from": "2026-01-01",
+        "to": "2026-12-31"
+      }
+    ]
+  },
+  {
+    "name": "Carlos Reyes",
+    "photo": "",
+    "project": "Logistics Hub",
+    "status": "available",
+    "vacFrom": "",
+    "vacTo": "",
+    "visa": "2026-02-20",
+    "locations": [
+      {
+        "loc": "Cartagena, Colombia",
+        "lat": 10.39,
+        "lng": -75.48,
+        "from": "2026-05-01",
+        "to": "2026-08-31"
+      }
+    ]
+  },
+  {
+    "name": "Yuki Tanaka",
+    "photo": "",
+    "project": "Fleet Monitor",
+    "status": "available",
+    "vacFrom": "",
+    "vacTo": "",
+    "visa": "",
+    "locations": [
+      {
+        "loc": "MV Pacific",
+        "lat": 1.35,
+        "lng": 103.81,
+        "from": "2026-02-15",
+        "to": "2026-11-30"
+      }
+    ]
+  }
+];
+
+var STORAGE_KEY = 'teamtracker_v10';
+var OLD_KEYS = ['teamtracker_v9','teamtracker_v8','teamtracker_v7','teamtracker_v6','teamtracker_v5','teamtracker_v4','teamtracker_v3','tt_team_v2','tt_team'];
+
+function migrateTeam(old){
+  // Bring every member up to the current schema (locations array, up to 5 entries)
+  return old.map(function(m){
+    var locations;
+    if(Array.isArray(m.locations) && m.locations.length){
+      // Already new schema — sanitize each entry
+      locations = m.locations.slice(0, MAX_LOCS).map(function(L){
+        return {
+          loc:     L.loc     || '',
+          lat:     (L.lat!==undefined && L.lat!==null) ? L.lat : null,
+          lng:     (L.lng!==undefined && L.lng!==null) ? L.lng : null,
+          vessel:  L.vessel  || '',
+          transit: L.transit || '',
+          from:    L.from    || '',
+          to:      L.to      || ''
+        };
+      });
+    } else {
+      // Old flat schema — fold into single-entry array
+      locations = [{
+        loc:     m.loc     || '',
+        lat:     (m.lat!==undefined && m.lat!==null) ? m.lat : null,
+        lng:     (m.lng!==undefined && m.lng!==null) ? m.lng : null,
+        vessel:  '',
+        transit: '',
+        from:    m.locFrom || m.from || '',
+        to:      m.locTo   || m.to   || ''
+      }];
+    }
+    return {
+      name:    m.name    || '',
+      photo:   m.photo   || '',
+      locations: locations,
+      project: m.project || '',
+      status:  (m.status==='vacation'||m.status==='available') ? m.status : 'available',
+      vacFrom: m.vacFrom || (m.status==='vacation' ? (m.from||'') : ''),
+      vacTo:   m.vacTo   || (m.status==='vacation' ? (m.to||'')   : ''),
+      visa:    m.visa    || ''
+    };
+  });
+}
+
+function loadTeam(){
+  // Try current key first (still run migration to self-heal / sanitize)
+  var raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){
+    try { return migrateTeam(JSON.parse(raw)); } catch(e){ console.warn('Current data parse failed', e); }
+  }
+  // Try old keys in order, migrate if found
+  for(var i=0;i<OLD_KEYS.length;i++){
+    var old = localStorage.getItem(OLD_KEYS[i]);
+    if(old){
+      try{
+        var migrated = migrateTeam(JSON.parse(old));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        // Clean up old keys
+        OLD_KEYS.forEach(function(k){ localStorage.removeItem(k); });
+        console.log('Migrated team data from '+OLD_KEYS[i]);
+        return migrated;
+      }catch(e){ console.warn('Migration failed for '+OLD_KEYS[i],e); }
+    }
+  }
+  return null;
+}
+
+var team = [];
+var BIN_ID = '';   // filled in after first save
+var API_KEY = '';  // user pastes their JSONBin API key here
+var JSONBIN_BASE = 'https://api.jsonbin.io/v3';
+
+// ---- Cloud save/load ----
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(team)); // always keep local backup
+  if(!API_KEY){ return; } // no cloud key yet
+  var headers = {'Content-Type':'application/json','X-Master-Key':API_KEY,'X-Bin-Private':'false'};
+  if(BIN_ID){
+    // Update existing bin
+    fetch(JSONBIN_BASE+'/b/'+BIN_ID,{method:'PUT',headers:headers,body:JSON.stringify({team:team})})
+      .then(function(r){return r.json();})
+      .then(function(d){ showCloudStatus('Saved to cloud ✓'); })
+      .catch(function(){ showCloudStatus('Cloud save failed — saved locally', true); });
+  } else {
+    // Create new bin
+    headers['X-Bin-Name']='TeamTracker';
+    fetch(JSONBIN_BASE+'/b',{method:'POST',headers:headers,body:JSON.stringify({team:team})})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        BIN_ID=d.metadata.id;
+        localStorage.setItem('tt_bin_id', BIN_ID);
+        localStorage.setItem('tt_api_key', API_KEY);
+        showCloudStatus('Cloud connected! Bin ID: '+BIN_ID+' ✓');
+      })
+      .catch(function(){ showCloudStatus('Cloud setup failed — saved locally', true); });
+  }
+}
+
+function loadFromCloud(callback){
+  if(!API_KEY||!BIN_ID){ callback(null); return; }
+  fetch(JSONBIN_BASE+'/b/'+BIN_ID+'/latest',{headers:{'X-Master-Key':API_KEY}})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(d&&d.record&&d.record.team) callback(migrateTeam(d.record.team));
+      else callback(null);
+    })
+    .catch(function(){ callback(null); });
+}
+
+function showCloudStatus(msg, isError){
+  var el=document.getElementById('cloud-status');
+  if(!el) return;
+  el.textContent=msg;
+  el.style.color=isError?'#d93025':'#1e6e3a';
+  el.style.display='inline';
+  setTimeout(function(){ el.style.display='none'; }, 4000);
+}
+
+// Restore saved API key + bin ID from localStorage
+var _savedKey=null; var _savedBin=null; API_KEY=''; BIN_ID='';
+
+// Load team: prefer cloud if connected, fallback to local
+var _localTeam = loadTeam() || defaultTeam;
+team = _localTeam; // show local data immediately while cloud loads
+if(API_KEY && BIN_ID){
+  loadFromCloud(function(cloudTeam){
+    if(cloudTeam && cloudTeam.length){
+      team = cloudTeam;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(team));
+    }
+    render();
+  });
+}
+function initials(n){ return n.split(' ').map(function(w){return w[0]||'';}).join('').toUpperCase().slice(0,2); }
+function statusColor(s){ return s==='vacation'?'#db2777':'#2e9e4f'; }
+function statusPillClass(s){ return s==='vacation'?'pill-vacation':'pill-available'; }
+function statusLabel(s){ return s==='vacation'?'Vacation':'Available'; }
+
+function formatDate(d){
+  if(!d) return '';
+  var p=d.split('-');
+  if(p.length<3) return d;
+  return p[1]+'/'+p[2]+'/'+p[0];
+}
+
+function todayISO(){
+  var t=new Date();
+  return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+}
+
+// Pick the most relevant location entry for a given date.
+// Priority: (1) entry whose [from,to] contains the date
+//           (2) nearest upcoming entry
+//           (3) most recent past entry
+// A slot counts if ANY of loc / vessel / transit is filled. Returns {entry, index, state} or null.
+//   state: 'current' | 'upcoming' | 'past' | 'undated'
+function getCurrentLocation(m, dateStr){
+  if(!m.locations || !m.locations.length) return null;
+  var date = dateStr ? new Date(dateStr) : new Date();
+  date.setHours(0,0,0,0);
+  var filled = [];
+  m.locations.forEach(function(L, i){
+    if(L && (L.loc || L.vessel || L.transit)) filled.push({entry:L, index:i});
+  });
+  if(!filled.length) return null;
+
+  // 1. Date falls inside a range
+  for(var i=0;i<filled.length;i++){
+    var L=filled[i].entry;
+    if(L.from && L.to){
+      var f=new Date(L.from), t=new Date(L.to);
+      if(date>=f && date<=t) return {entry:L, index:filled[i].index, state:'current'};
+    }
+  }
+  // 2. Open-ended entry (has from, no to, and from <= date) — treat as current
+  for(var i=0;i<filled.length;i++){
+    var L=filled[i].entry;
+    if(L.from && !L.to){
+      if(date>=new Date(L.from)) return {entry:L, index:filled[i].index, state:'current'};
+    }
+  }
+  // 3. Nearest upcoming
+  var upcoming = filled.filter(function(x){ return x.entry.from && new Date(x.entry.from)>date; });
+  if(upcoming.length){
+    upcoming.sort(function(a,b){ return new Date(a.entry.from)-new Date(b.entry.from); });
+    return {entry:upcoming[0].entry, index:upcoming[0].index, state:'upcoming'};
+  }
+  // 4. Most recent past
+  var past = filled.filter(function(x){ return x.entry.to && new Date(x.entry.to)<date; });
+  if(past.length){
+    past.sort(function(a,b){ return new Date(b.entry.to)-new Date(a.entry.to); });
+    return {entry:past[0].entry, index:past[0].index, state:'past'};
+  }
+  // 5. Fallback: first filled, no dates to compare
+  return {entry:filled[0].entry, index:filled[0].index, state:'undated'};
+}
+
+// Count how many location entries are filled (have a loc name)
+function countFilledLocs(m){
+  if(!m.locations) return 0;
+  var c=0;
+  m.locations.forEach(function(L){ if(L && L.loc) c++; });
+  return c;
+}
+
+function isActiveOn(m, dateStr){
+  if(!dateStr) return true;
+  // If on vacation and the date falls inside vacation range → dimmed
+  if(m.status==='vacation' && m.vacFrom && m.vacTo){
+    var d=new Date(dateStr), vf=new Date(m.vacFrom), vt=new Date(m.vacTo);
+    if(d>=vf && d<=vt) return false;
+  }
+  // Active if the date falls inside ANY location entry's range
+  if(!m.locations || !m.locations.length) return true;
+  var hasAnyDates = false;
+  var d2=new Date(dateStr);
+  for(var i=0;i<m.locations.length;i++){
+    var L=m.locations[i];
+    if(!L || !L.loc) continue;
+    if(!L.from && !L.to) continue; // undated entry — doesn't contribute
+    hasAnyDates = true;
+    var okFrom = !L.from || d2>=new Date(L.from);
+    var okTo   = !L.to   || d2<=new Date(L.to);
+    if(okFrom && okTo) return true;
+  }
+  // If no entry had any dates at all, treat member as always on
+  return !hasAnyDates;
+}
+
+function toggleVacationDates(val){
+  var block=document.getElementById('vacation-dates');
+  if(val==='vacation'){
+    block.style.display='block';
+  } else {
+    block.style.display='none';
+    document.getElementById('m-vac-from').value='';
+    document.getElementById('m-vac-to').value='';
+  }
+}
+
+function handleSearch(val){
+  activeSearch=val.trim().toLowerCase();
+  var refDate = activeDateFilter || todayISO();
+  renderList(activeDateFilter?team.filter(function(m){return isActiveOn(m,activeDateFilter);}):null, refDate);
+  if(activeSearch){
+    var matches=[];
+    team.forEach(function(m,i){if(m.name.toLowerCase().indexOf(activeSearch)>=0) matches.push(i);});
+    if(matches.length===1) applyMapHighlight(matches[0]); else clearMapHighlight();
+  } else { clearMapHighlight(); }
+}
+function applyMapHighlight(idx){
+  d3.selectAll('.pin-group').each(function(d,i){ d3.select(this).classed('dimmed',i!==idx).classed('highlighted',i===idx); });
+}
+function clearMapHighlight(){
+  d3.selectAll('.pin-group').classed('dimmed',false).classed('highlighted',false);
+}
+
+function applyDateFilter(){
+  var val=document.getElementById('filter-date').value;
+  if(!val) return;
+  activeDateFilter=val;
+  document.getElementById('clear-date-btn').style.display='inline';
+  var active=team.filter(function(m){return isActiveOn(m,val);});
+  document.getElementById('date-result').textContent=active.length+' member'+(active.length!==1?'s':'')+' available';
+  document.getElementById('date-result').style.display='inline';
+  render();
+}
+function clearDateFilter(){
+  activeDateFilter=null;
+  document.getElementById('filter-date').value='';
+  document.getElementById('clear-date-btn').style.display='none';
+  document.getElementById('date-result').style.display='none';
+  render();
+}
+
+function citySearch(val, slotIdx){
+  if(slotIdx===undefined) slotIdx=0;
+  clearTimeout(slotTimers[slotIdx]);
+  // User is editing — drop any previously selected coords for this slot
+  slotLat[slotIdx]=null; slotLng[slotIdx]=null;
+  var dd=document.getElementById('slot-dropdown-'+slotIdx);
+  if(!dd) return;
+  if(val.length<2){dd.style.display='none';return;}
+  dd.innerHTML='<div class="city-loading">&#128269; Searching...</div>';
+  dd.style.display='block';
+  slotTimers[slotIdx]=setTimeout(function(){
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&addressdetails=1&q='+encodeURIComponent(val),{headers:{'Accept-Language':'en'}})
+      .then(function(r){return r.json();})
+      .then(function(results){
+        dd.innerHTML='';
+        if(!results||!results.length){
+          dd.innerHTML='<div class="city-loading">No results found</div>';
+          return;
+        }
+        results.sort(function(a,b){return parseFloat(b.importance||0)-parseFloat(a.importance||0);});
+        results.forEach(function(r,idx){
+          var addr=r.address||{};
+          var city=addr.city||addr.town||addr.village||addr.county||r.display_name.split(',')[0].trim();
+          var state=addr.state||addr.region||'';
+          var country=addr.country||'';
+          var label=city+(state?', '+state:'')+(country?', '+country:'');
+          var div=document.createElement('div');
+          div.className='city-option';
+          if(idx===0) div.style.cssText='background:#f0f5ff;border-left:3px solid #1a73e8';
+          div.innerHTML='<div style="font-weight:'+(idx===0?'700':'400')+'">'+label+'</div>';
+          var lat=parseFloat(r.lat), lng=parseFloat(r.lon);
+          div.addEventListener('mousedown',function(e){
+            e.preventDefault();
+            document.getElementById('slot-city-'+slotIdx).value=city+(state?', '+state:'');
+            slotLat[slotIdx]=lat; slotLng[slotIdx]=lng;
+            dd.style.display='none';
+            var slotDiv = document.querySelector('.loc-slot[data-slot="'+slotIdx+'"]');
+            if(slotDiv) slotDiv.classList.add('filled');
+          });
+          dd.appendChild(div);
+        });
+        // Ship / custom option at bottom
+        var shipDiv=document.createElement('div');
+        shipDiv.className='city-option';
+        shipDiv.style.borderTop='1px solid #eee';
+        shipDiv.innerHTML='<div style="color:#888">&#128674; Save "'+val+'" as ship name (no pin)</div>';
+        shipDiv.addEventListener('mousedown',function(e){
+          e.preventDefault();
+          document.getElementById('slot-city-'+slotIdx).value=val;
+          slotLat[slotIdx]=null; slotLng[slotIdx]=null;
+          dd.style.display='none';
+          var slotDiv = document.querySelector('.loc-slot[data-slot="'+slotIdx+'"]');
+          if(slotDiv) slotDiv.classList.add('filled');
+        });
+        dd.appendChild(shipDiv);
+      }).catch(function(){
+        dd.innerHTML='<div class="city-loading">Search unavailable</div>';
+      });
+  },350);
+}
+
+function hideSlotDropdown(slotIdx){
+  setTimeout(function(){
+    var dd=document.getElementById('slot-dropdown-'+slotIdx);
+    if(dd) dd.style.display='none';
+  },160);
+}
+
+// Back-compat stub — called from old code paths (harmless)
+function hideCityDropdown(){ for(var s=0;s<MAX_LOCS;s++) hideSlotDropdown(s); }
+
+
+
+function handleFileUpload(e){
+  var file=e.target.files[0]; if(!file) return;
+  var r=new FileReader();
+  r.onload=function(ev){currentPhotoData=ev.target.result;showPhotoPreview(currentPhotoData);};
+  r.readAsDataURL(file);
+}
+function handleUrlInput(val){ if(val.trim()){currentPhotoData=val.trim();showPhotoPreview(currentPhotoData);}else{currentPhotoData='';resetPhotoPreview();} }
+function showPhotoPreview(src){ document.getElementById('photo-preview').innerHTML='<img src="'+src+'" onerror="resetPhotoPreview()" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>'; document.getElementById('clear-photo-btn').style.display='inline'; }
+function resetPhotoPreview(){ var n=document.getElementById('m-name').value.trim(); document.getElementById('photo-preview').innerHTML='<span class="photo-preview-initials">'+(n?initials(n):'?')+'</span>'; document.getElementById('clear-photo-btn').style.display='none'; currentPhotoData=''; }
+function clearPhoto(){ document.getElementById('photo-file-input').value=''; document.getElementById('m-photo-url').value=''; resetPhotoPreview(); }
+function updatePreviewInitials(){ if(!currentPhotoData){ var n=document.getElementById('m-name').value.trim(); document.getElementById('photo-preview').innerHTML='<span class="photo-preview-initials">'+(n?initials(n):'?')+'</span>'; } }
+
+function reGeocode(idx){
+  var m=team[idx];
+  var refDate = activeDateFilter || todayISO();
+  var cur = getCurrentLocation(m, refDate);
+  if(!cur || !cur.entry.loc){ alert('No location set for this person.'); return; }
+  var locIdx = cur.index;
+  var locName = cur.entry.loc;
+  var btn=document.querySelectorAll('.card')[idx].querySelector('.pill:last-child');
+  if(btn) btn.textContent='Searching...';
+  fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&addressdetails=1&q='+encodeURIComponent(locName),{headers:{'Accept-Language':'en'}})
+    .then(function(r){return r.json();})
+    .then(function(results){
+      if(!results||!results.length){ alert('Could not find "'+locName+'" — try editing the location name.'); if(btn) btn.textContent='\uD83D\uDCCD Fix pin'; return; }
+      results.sort(function(a,b){return parseFloat(b.importance||0)-parseFloat(a.importance||0);});
+      var best=results[0];
+      team[idx].locations[locIdx].lat=parseFloat(best.lat);
+      team[idx].locations[locIdx].lng=parseFloat(best.lon);
+      saveData();
+      render();
+      // Flash the updated pin
+      setTimeout(function(){
+        var pins=document.querySelectorAll('.pin-group');
+        if(pins[idx]){ var r=pins[idx].querySelector('.pin-ring'); if(r){r.setAttribute('r','23');setTimeout(function(){r.setAttribute('r','17');},600);} }
+      },100);
+    })
+    .catch(function(){ alert('Search unavailable, please check connection.'); if(btn) btn.textContent='\uD83D\uDCCD Fix pin'; });
+}
+
+function render(){
+  document.getElementById('count-label').textContent=team.length+' members tracked worldwide';
+  var refDate = activeDateFilter || todayISO();
+  var activeOnDate = activeDateFilter ? team.filter(function(m){return isActiveOn(m,activeDateFilter);}) : null;
+  renderList(activeOnDate, refDate);
+  renderPins(activeOnDate, refDate);
+}
+
+function renderList(activeOnDate, refDate){
+  if(!refDate) refDate = todayISO();
+  var el=document.getElementById('team-list'); el.innerHTML='';
+  team.forEach(function(m,i){
+    var ac=COLORS[i%COLORS.length], sc=statusColor(m.status);
+    var matchSearch=!activeSearch||m.name.toLowerCase().indexOf(activeSearch)>=0;
+    var matchDate=!activeOnDate||activeOnDate.indexOf(m)>=0;
+    var avatarHtml=m.photo
+      ?'<img src="'+m.photo+'" onerror="this.style.display=\'none\';this.nextSibling.style.display=\'flex\'" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block"><span style="display:none;color:'+ac.fg+';width:100%;height:100%;align-items:center;justify-content:center;font-size:15px;font-weight:700">'+initials(m.name)+'</span>'
+      :'<span style="color:'+ac.fg+'">'+initials(m.name)+'</span>';
+
+    // Resolve current location for this member on refDate
+    var cur = getCurrentLocation(m, refDate);
+    var totalLocs = countFilledLocs(m);
+    var displayLoc = cur ? cur.entry.loc : (m.locations && m.locations[0] && m.locations[0].loc) || '—';
+    var displayFrom = cur ? cur.entry.from : '';
+    var displayTo   = cur ? cur.entry.to   : '';
+
+    // Multi-location badge
+    var locCountBadge = totalLocs>1 ? '<span class="card-loc-count" title="'+totalLocs+' locations scheduled">'+totalLocs+' &#128197;</span>' : '';
+
+    // Status hint for non-current entries (upcoming/past)
+    var stateHint = '';
+    if(cur){
+      if(cur.state==='upcoming' && cur.entry.from){
+        stateHint = '<div class="card-loc-next">&#9201; Starts '+formatDate(cur.entry.from)+(cur.entry.to?' &rarr; '+formatDate(cur.entry.to):'')+'</div>';
+      } else if(cur.state==='past' && cur.entry.to){
+        stateHint = '<div class="card-loc-next">Last known — ended '+formatDate(cur.entry.to)+'</div>';
+      }
+    }
+
+    // Location dates + days counter (only meaningful when state is 'current')
+    var locDatesHtml='';
+    if(cur && cur.state==='current' && (displayFrom||displayTo)){
+      var daysStr='';
+      if(displayFrom && displayTo){
+        var f=new Date(displayFrom), t=new Date(displayTo);
+        var ref=new Date(refDate); ref.setHours(0,0,0,0);
+        var end=t<ref?t:ref;
+        var totalDays=Math.round((t-f)/(1000*60*60*24))+1;
+        var daysSoFar=f<=ref?Math.round((end-f)/(1000*60*60*24))+1:0;
+        if(daysSoFar<0) daysSoFar=0;
+        if(daysSoFar>totalDays) daysSoFar=totalDays;
+        var isShip=/^(mv |ss |ms |mts )/i.test(displayLoc)||/(paradise|explorer|pacific|caribe|horizon|vessel|ship)/i.test(displayLoc);
+        var dayLabel=isShip?'days onboard':'days at location';
+        daysStr='<span style="margin-left:6px;background:#e8f0fe;color:#1a50a0;font-weight:700;padding:1px 7px;border-radius:20px;font-size:10px">'+daysSoFar+' / '+totalDays+' '+dayLabel+'</span>';
+      }
+      locDatesHtml='<div class="card-loc-dates">'+
+        (displayFrom?formatDate(displayFrom):'?')+' &rarr; '+(displayTo?formatDate(displayTo):'ongoing')+
+        daysStr+
+        '</div>';
+    } else if(cur && (cur.state==='upcoming' || cur.state==='past')){
+      // Don't duplicate dates — stateHint already covers it
+      locDatesHtml='';
+    } else if(displayFrom||displayTo){
+      locDatesHtml='<div class="card-loc-dates">'+(displayFrom?formatDate(displayFrom):'?')+' &rarr; '+(displayTo?formatDate(displayTo):'ongoing')+'</div>';
+    }
+
+    // Vacation block — prominent pink label with dates
+    var vacHtml='';
+    if(m.status==='vacation'){
+      var vacDates='';
+      if(m.vacFrom||m.vacTo){
+        vacDates=' &nbsp;'+( m.vacFrom?formatDate(m.vacFrom):'?')+' &rarr; '+(m.vacTo?formatDate(m.vacTo):'?');
+      }
+      vacHtml='<div class="card-vacation">'+
+        '<svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M7 1C3.69 1 1 3.69 1 7s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm.75 9H6.25V6.25h1.5V10zm0-5H6.25V3.5h1.5V5z" fill="#9d174d"/></svg>'+
+        'On vacation'+vacDates+
+        '</div>';
+    }
+
+    var visaHtml=m.visa?'<div class="card-visa"><svg width="10" height="12" viewBox="0 0 10 12" fill="none"><rect x="0.5" y="0.5" width="9" height="11" rx="1.5" stroke="#1a73e8"/><path d="M2 3.5h6M2 5.5h4M2 7.5h3.5" stroke="#1a73e8" stroke-width="1"/></svg>L1 Visa renewal: '+formatDate(m.visa)+'</div>':'';
+
+    // Vessel + transit chips (only for the current slot)
+    var vesselHtml = (cur && cur.entry.vessel)
+      ? '<div class="card-vessel">&#128674; Vessel: '+cur.entry.vessel+'</div>'
+      : '';
+    var transitHtml = (cur && cur.entry.transit)
+      ? '<div class="card-transit">&#9992; In transit: '+cur.entry.transit+'</div>'
+      : '';
+
+    // If the current slot has no city but does have vessel/transit, show that as the primary line
+    var primaryLine;
+    if(!displayLoc || displayLoc==='—'){
+      if(cur && cur.entry.vessel){ primaryLine = '&#128674; '+cur.entry.vessel; }
+      else if(cur && cur.entry.transit){ primaryLine = '&#9992; '+cur.entry.transit; }
+      else { primaryLine = '—'; }
+    } else {
+      primaryLine = displayLoc;
+    }
+
+    var div=document.createElement('div');
+    div.className='card'+(matchSearch&&activeSearch?' highlighted':'')+((!matchDate)?' dimmed':'');
+    div.innerHTML=
+      '<div class="card-top">'+
+        '<div class="avatar" style="background:'+ac.bg+'">'+avatarHtml+'</div>'+
+        '<div class="card-info">'+
+          '<div class="card-name">'+m.name+'</div>'+
+          '<div class="card-loc"><svg width="9" height="12" viewBox="0 0 9 12" fill="none"><path d="M4.5 0C2.57 0 1 1.57 1 3.5c0 2.625 3.5 8.5 3.5 8.5s3.5-5.875 3.5-8.5C8 1.57 6.43 0 4.5 0zm0 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" fill="#aaa"/></svg>'+primaryLine+locCountBadge+'</div>'+
+          locDatesHtml+
+          stateHint+
+          vesselHtml+
+          transitHtml+
+          vacHtml+
+          visaHtml+
+        '</div>'+
+      '</div>'+
+      '<div class="card-pills">'+
+        '<span class="pill pill-status '+statusPillClass(m.status)+'"><span class="sdot" style="background:'+sc+'"></span>'+statusLabel(m.status)+'</span>'+
+        '<span class="pill pill-proj" title="'+m.project+'">'+m.project+'</span>'+
+        '<span class="pill" style="background:#fff3cd;color:#856404;border:1px solid #ffc107;cursor:pointer" onclick="event.stopPropagation();reGeocode('+i+')">&#128205; Fix pin</span>'+
+      '</div>';
+    div.onclick=function(){openMember(i);};
+    el.appendChild(div);
+  });
+}
+
+var projection, geoPath;
+function buildMap(){
+  var svg=d3.select('#map-svg');
+  projection=d3.geoNaturalEarth1().scale(153).translate([480,250]);
+  geoPath=d3.geoPath(projection);
+  svg.append('path').datum(d3.geoGraticule()()).attr('class','graticule').attr('d',geoPath);
+  d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(function(world){
+    svg.append('g').selectAll('path')
+      .data(topojson.feature(world,world.objects.countries).features)
+      .join('path').attr('class','country').attr('d',geoPath);
+    renderPins(null);
+  }).catch(function(){renderPins(null);});
+}
+
+function renderPins(activeOnDate, refDate){
+  if(!projection) return;
+  if(!refDate) refDate = todayISO();
+  var svg=d3.select('#map-svg');
+  svg.selectAll('.pin-group,.pin-defs').remove();
+  var defs=svg.append('defs').attr('class','pin-defs');
+  team.forEach(function(_,i){ defs.append('clipPath').attr('id','pc'+i).append('circle').attr('r',14).attr('cx',0).attr('cy',0); });
+  team.forEach(function(m,i){
+    var cur = getCurrentLocation(m, refDate);
+    if(!cur) return;
+    var lat = cur.entry.lat, lng = cur.entry.lng;
+    if(lat===null||lat===undefined||lng===null||lng===undefined) return;
+    var coords=projection([lng,lat]);
+    if(!coords||isNaN(coords[0])) return;
+    var x=coords[0],y=coords[1];
+    var ac=COLORS[i%COLORS.length], sc=statusColor(m.status);
+    var inactive=activeOnDate&&activeOnDate.indexOf(m)<0;
+    // Slightly dim past/upcoming-only pins so you can see "they're not actually there right now"
+    var softDim = (cur.state==='past' || cur.state==='upcoming');
+    var g=svg.append('g').attr('class','pin-group'+(inactive||softDim?' dimmed':'')).attr('transform','translate('+x.toFixed(1)+','+y.toFixed(1)+')');
+    g.append('circle').attr('class','pin-ring').attr('r',17).attr('fill',ac.bg).attr('stroke',sc).attr('stroke-width',2.5);
+    if(m.photo){
+      g.append('image').attr('href',m.photo).attr('width',28).attr('height',28).attr('x',-14).attr('y',-14).attr('clip-path','url(#pc'+i+')').attr('preserveAspectRatio','xMidYMid slice');
+    } else {
+      g.append('text').attr('text-anchor','middle').attr('dominant-baseline','central').attr('font-size',11).attr('font-weight',700).attr('font-family','sans-serif').attr('fill',ac.fg).text(initials(m.name));
+    }
+    g.append('circle').attr('cx',13).attr('cy',-13).attr('r',5).attr('fill',sc).attr('stroke','#fff').attr('stroke-width',1.5);
+    g.on('mouseenter',function(event){showTooltip(event,m,cur);}).on('mouseleave',hideTooltip).on('click',function(){openMember(i);});
+  });
+}
+
+function showTooltip(event,m,cur){
+  var tip=document.getElementById('tooltip');
+  var rect=document.getElementById('map-area').getBoundingClientRect();
+  var sc=statusColor(m.status);
+  var displayLoc = cur ? cur.entry.loc : '—';
+  var displayFrom = cur ? cur.entry.from : '';
+  var displayTo   = cur ? cur.entry.to : '';
+  var totalLocs = countFilledLocs(m);
+  var locCount = totalLocs>1 ? ' <span style="color:#1a50a0;font-weight:700">('+totalLocs+' locations)</span>' : '';
+  var stateTag = '';
+  if(cur){
+    if(cur.state==='upcoming') stateTag = ' <span style="color:#888;font-style:italic">(upcoming)</span>';
+    else if(cur.state==='past') stateTag = ' <span style="color:#888;font-style:italic">(last known)</span>';
+  }
+  var locDatesHtml=(displayFrom||displayTo)?'<div class="tt-row"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><rect x="1" y="2" width="10" height="9" rx="1.5" stroke="#aaa" stroke-width="1.2"/><path d="M4 1v2M8 1v2M1 5h10" stroke="#aaa" stroke-width="1.2"/></svg>'+(displayFrom?formatDate(displayFrom):'?')+' → '+(displayTo?formatDate(displayTo):'ongoing')+stateTag+'</div>':'';
+  var vacHtml='';
+  if(m.status==='vacation'){
+    var vd=(m.vacFrom||m.vacTo)?' '+(m.vacFrom?formatDate(m.vacFrom):'?')+' → '+(m.vacTo?formatDate(m.vacTo):'?'):'';
+    vacHtml='<div class="tt-row tt-vacation">&#127958; On vacation'+vd+'</div>';
+  }
+  var visaHtml=m.visa?'<div class="tt-row tt-visa"><svg width="10" height="12" viewBox="0 0 10 12" fill="none"><rect x="0.5" y="0.5" width="9" height="11" rx="1.5" stroke="#d97706"/><path d="M2 3.5h6M2 5.5h4M2 7.5h3.5" stroke="#d97706" stroke-width="1"/></svg>L1 renewal: '+formatDate(m.visa)+'</div>':'';
+  var vesselHtml = (cur && cur.entry.vessel)
+    ? '<div class="tt-row" style="color:#0e7490;font-weight:600">&#128674; Vessel: '+cur.entry.vessel+'</div>'
+    : '';
+  var transitHtml = (cur && cur.entry.transit)
+    ? '<div class="tt-row" style="color:#92400e;font-weight:600">&#9992; In transit: '+cur.entry.transit+'</div>'
+    : '';
+  tip.innerHTML=
+    '<div class="tt-name">'+m.name+'</div>'+
+    '<div class="tt-row"><svg width="9" height="12" viewBox="0 0 9 12" fill="none"><path d="M4.5 0C2.57 0 1 1.57 1 3.5c0 2.625 3.5 8.5 3.5 8.5s3.5-5.875 3.5-8.5C8 1.57 6.43 0 4.5 0zm0 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" fill="#aaa"/></svg>'+displayLoc+locCount+'</div>'+
+    locDatesHtml+
+    vesselHtml+
+    transitHtml+
+    '<div class="tt-row"><svg width="12" height="11" viewBox="0 0 12 11" fill="none"><rect x="1" y="1" width="10" height="9" rx="1.5" stroke="#aaa" stroke-width="1.2"/><path d="M1 4h10" stroke="#aaa" stroke-width="1.2"/></svg>'+m.project+'</div>'+
+    vacHtml+visaHtml+
+    '<div class="tt-row" style="margin-top:5px"><span class="tt-sdot" style="background:'+sc+'"></span>'+statusLabel(m.status)+'</div>';
+  tip.style.left=Math.min(event.clientX-rect.left+14,rect.width-215)+'px';
+  tip.style.top=Math.min(event.clientY-rect.top+14,rect.height-185)+'px';
+  tip.style.display='block';
+}
+function hideTooltip(){document.getElementById('tooltip').style.display='none';}
+
+function pulseAll(){
+  document.querySelectorAll('.pin-ring').forEach(function(c){c.setAttribute('r','23');setTimeout(function(){c.setAttribute('r','17');},650);});
+}
+
+function openManage(){
+  var el=document.getElementById('manage-list'); el.innerHTML='';
+  var refDate = activeDateFilter || todayISO();
+  team.forEach(function(m,i){
+    var ac=COLORS[i%COLORS.length];
+    var cur = getCurrentLocation(m, refDate);
+    var displayLoc = cur ? cur.entry.loc : ((m.locations && m.locations[0] && m.locations[0].loc) || '—');
+    var totalLocs = countFilledLocs(m);
+    var suffix = totalLocs>1 ? ' &nbsp;<span style="color:#1a50a0;font-weight:700">+'+(totalLocs-1)+' more</span>' : '';
+    var div=document.createElement('div'); div.className='manage-item';
+    var avHtml=m.photo?'<img src="'+m.photo+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0">'
+      :'<div style="width:36px;height:36px;border-radius:50%;background:'+ac.bg+';color:'+ac.fg+';display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0">'+initials(m.name)+'</div>';
+    div.innerHTML=avHtml+'<div class="mi-info"><div class="mi-name">'+m.name+'</div><div class="mi-loc">'+displayLoc+suffix+'</div></div>';
+    div.onclick=function(){closeModal('manage-modal');openMember(i);};
+    el.appendChild(div);
+  });
+  document.getElementById('manage-modal').style.display='flex';
+}
+
+var slotLat = [null,null,null,null,null];
+var slotLng = [null,null,null,null,null];
+var slotTimers = [null,null,null,null,null];
+
+function buildLocationSlots(member){
+  var wrap = document.getElementById('loc-slots-list');
+  wrap.innerHTML = '';
+  var refDate = todayISO();
+  var curInfo = member ? getCurrentLocation(member, refDate) : null;
+  var curIdx  = curInfo ? curInfo.index : -1;
+
+  for(var s=0; s<MAX_LOCS; s++){
+    var L = (member && member.locations && member.locations[s]) ? member.locations[s] : null;
+    var isCurrent = (s===curIdx);
+    var div = document.createElement('div');
+    div.className = 'loc-slot' + (L && L.loc ? ' filled' : '') + (isCurrent ? ' current' : '');
+    div.setAttribute('data-slot', s);
+    div.innerHTML =
+      '<div class="loc-slot-head">'+
+        '<span class="loc-slot-num">Location '+(s+1)+'</span>'+
+        '<span class="loc-slot-badge">&#11088; Current</span>'+
+        '<span class="loc-slot-clear" onclick="clearSlot('+s+')">Clear</span>'+
+      '</div>'+
+      '<div class="city-wrap">'+
+        '<input type="text" id="slot-city-'+s+'" placeholder="e.g. Miami FL, Tokyo, Lisbon..." autocomplete="off" '+
+          'oninput="citySearch(this.value,'+s+')" onblur="hideSlotDropdown('+s+')"/>'+
+        '<div class="city-dropdown" id="slot-dropdown-'+s+'"></div>'+
+      '</div>'+
+      '<div class="slot-extras">'+
+        '<div class="field"><label class="label-vessel">&#128674; Vessel</label>'+
+          '<input type="text" class="inp-vessel" id="slot-vessel-'+s+'" placeholder="Vessel name (optional)" autocomplete="off"/></div>'+
+        '<div class="field"><label class="label-transit">&#9992; In transit</label>'+
+          '<input type="text" class="inp-transit" id="slot-transit-'+s+'" placeholder="Transit name (optional)" autocomplete="off"/></div>'+
+      '</div>'+
+      '<div class="field-row">'+
+        '<div class="field"><label>From</label><input type="date" id="slot-from-'+s+'"/></div>'+
+        '<div class="field"><label>To</label><input type="date" id="slot-to-'+s+'"/></div>'+
+      '</div>';
+    wrap.appendChild(div);
+
+    // Populate values
+    document.getElementById('slot-city-'+s).value    = L ? (L.loc     || '') : '';
+    document.getElementById('slot-vessel-'+s).value  = L ? (L.vessel  || '') : '';
+    document.getElementById('slot-transit-'+s).value = L ? (L.transit || '') : '';
+    document.getElementById('slot-from-'+s).value    = L ? (L.from    || '') : '';
+    document.getElementById('slot-to-'+s).value      = L ? (L.to      || '') : '';
+    slotLat[s] = L ? (L.lat===undefined?null:L.lat) : null;
+    slotLng[s] = L ? (L.lng===undefined?null:L.lng) : null;
+  }
+}
+
+function clearSlot(s){
+  document.getElementById('slot-city-'+s).value    = '';
+  document.getElementById('slot-vessel-'+s).value  = '';
+  document.getElementById('slot-transit-'+s).value = '';
+  document.getElementById('slot-from-'+s).value    = '';
+  document.getElementById('slot-to-'+s).value      = '';
+  slotLat[s] = null; slotLng[s] = null;
+  var slotDiv = document.querySelector('.loc-slot[data-slot="'+s+'"]');
+  if(slotDiv) slotDiv.classList.remove('filled','current');
+  hideSlotDropdown(s);
+}
+
+function openMember(idx){
+  editIdx=idx;
+  var isEdit=(idx!==null&&idx!==undefined);
+  document.getElementById('mm-title').textContent=isEdit?'Edit member':'Add member';
+  document.getElementById('del-btn').style.display=isEdit?'inline-block':'none';
+  document.getElementById('m-err').style.display='none';
+  document.getElementById('photo-file-input').value='';
+
+  var m = isEdit ? team[idx] : null;
+  buildLocationSlots(m);
+
+  if(isEdit){
+    currentPhotoData = m.photo || '';
+    document.getElementById('m-name').value = m.name;
+    document.getElementById('m-photo-url').value = (m.photo && !m.photo.startsWith('data:')) ? m.photo : '';
+    document.getElementById('m-status').value = m.status;
+    document.getElementById('m-vac-from').value = m.vacFrom || '';
+    document.getElementById('m-vac-to').value = m.vacTo || '';
+    document.getElementById('m-proj').value = m.project;
+    document.getElementById('m-visa').value = m.visa || '';
+    toggleVacationDates(m.status);
+    if(m.photo) showPhotoPreview(m.photo); else resetPhotoPreview();
+  } else {
+    currentPhotoData='';
+    ['m-name','m-photo-url','m-vac-from','m-vac-to','m-proj','m-visa'].forEach(function(id){document.getElementById(id).value='';});
+    document.getElementById('m-status').value='available';
+    toggleVacationDates('available');
+    resetPhotoPreview();
+  }
+  document.getElementById('member-modal').style.display='flex';
+}
+
+function saveMember(){
+  var name=document.getElementById('m-name').value.trim();
+
+  // Collect the 5 location slots — keep any slot with a city, vessel, or transit name
+  var slotsRaw = [];
+  for(var s=0; s<MAX_LOCS; s++){
+    var cityEl = document.getElementById('slot-city-'+s);
+    if(!cityEl) continue;
+    var city    = cityEl.value.trim();
+    var vessel  = document.getElementById('slot-vessel-'+s).value.trim();
+    var transit = document.getElementById('slot-transit-'+s).value.trim();
+    var from    = document.getElementById('slot-from-'+s).value;
+    var to      = document.getElementById('slot-to-'+s).value;
+    if(city || vessel || transit){
+      slotsRaw.push({
+        loc:     city,
+        lat:     city ? slotLat[s] : null,
+        lng:     city ? slotLng[s] : null,
+        vessel:  vessel,
+        transit: transit,
+        from:    from,
+        to:      to
+      });
+    }
+  }
+
+  if(!name || !slotsRaw.length){
+    document.getElementById('m-err').textContent = !name && !slotsRaw.length
+      ? 'Please fill in Name and at least one Location.'
+      : (!name ? 'Please fill in Name.' : 'Please fill in at least one Location.');
+    document.getElementById('m-err').style.display='block';
+    return;
+  }
+
+  // Carry over any existing lat/lng when we're editing and a slot had none selected fresh
+  if(editIdx!==null && editIdx!==undefined){
+    var oldLocs = team[editIdx].locations || [];
+    slotsRaw.forEach(function(nl){
+      if(nl.lat===null || nl.lat===undefined || nl.lng===null || nl.lng===undefined){
+        var match = oldLocs.find(function(ol){ return ol.loc && ol.loc.trim().toLowerCase() === nl.loc.toLowerCase(); });
+        if(match){ nl.lat = match.lat; nl.lng = match.lng; }
+      }
+    });
+  }
+
+  var status=document.getElementById('m-status').value;
+  var m={
+    name:name,
+    photo:currentPhotoData,
+    locations: slotsRaw,
+    project:document.getElementById('m-proj').value.trim(),
+    status:status,
+    vacFrom:status==='vacation'?document.getElementById('m-vac-from').value:'',
+    vacTo:status==='vacation'?document.getElementById('m-vac-to').value:'',
+    visa:document.getElementById('m-visa').value
+  };
+
+  // Geocode any slots missing coords (only for slots that actually have a city; skip ship-style names)
+  var needGeo = m.locations
+    .map(function(L,i){ return {L:L, i:i}; })
+    .filter(function(x){
+      var L=x.L;
+      if(!L.loc) return false; // no city → nothing to geocode (vessel/transit-only slot)
+      if(L.lat!==null && L.lat!==undefined && L.lng!==null && L.lng!==undefined) return false;
+      if(/^(mv|ss|ms|mts)\s/i.test(L.loc)) return false;
+      return true;
+    });
+
+  if(needGeo.length===0){
+    persistMember(m);
+    closeModal('member-modal');
+    return;
+  }
+
+  // Geocode in parallel, then persist
+  var done = 0;
+  needGeo.forEach(function(x){
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=3&addressdetails=1&q='+encodeURIComponent(x.L.loc),{headers:{'Accept-Language':'en'}})
+      .then(function(r){return r.json();})
+      .then(function(res){
+        if(res && res.length){
+          res.sort(function(a,b){return parseFloat(b.importance||0)-parseFloat(a.importance||0);});
+          m.locations[x.i].lat = parseFloat(res[0].lat);
+          m.locations[x.i].lng = parseFloat(res[0].lon);
+        }
+      })
+      .catch(function(){})
+      .then(function(){
+        done++;
+        if(done===needGeo.length){ persistMember(m); }
+      });
+  });
+  closeModal('member-modal');
+}
+
+function persistMember(m){
+  if(editIdx!==null&&editIdx!==undefined) team[editIdx]=m; else team.push(m);
+  saveData(); render();
+}
+
+function deleteMember(){
+  if(confirm('Remove '+team[editIdx].name+' from the tracker?')){
+    team.splice(editIdx,1); closeModal('member-modal'); saveData(); render();
+  }
+}
+
+function openCloudSetup(){
+  document.getElementById('setup-api-key').value = API_KEY||'';
+  document.getElementById('setup-bin-id').value = BIN_ID||'';
+  document.getElementById('bin-id-field').style.display = BIN_ID?'block':'none';
+  document.getElementById('cloud-disconnect-btn').style.display = (API_KEY&&BIN_ID)?'inline-block':'none';
+  document.getElementById('cloud-modal-status').style.display='none';
+  document.getElementById('cloud-modal').style.display='flex';
+  // Update cloud button indicator
+  var btn=document.getElementById('cloud-btn');
+  if(API_KEY&&BIN_ID){ btn.style.color='#1e6e3a'; btn.style.borderColor='#a8d5b5'; }
+  else { btn.style.color=''; btn.style.borderColor=''; }
+}
+
+function connectCloud(){
+  var key=document.getElementById('setup-api-key').value.trim();
+  if(!key){ showModalStatus('Please paste your JSONBin Master Key','#d93025'); return; }
+  API_KEY=key;
+  showModalStatus('Connecting...','#888');
+  // Try to create or find the bin
+  if(BIN_ID){
+    // Test existing bin
+    fetch(JSONBIN_BASE+'/b/'+BIN_ID+'/latest',{headers:{'X-Master-Key':API_KEY}})
+      .then(function(r){
+        if(!r.ok) throw new Error('Invalid key or bin');
+        return r.json();
+      })
+      .then(function(d){
+        localStorage.setItem('tt_api_key',API_KEY);
+        showModalStatus('Connected! Loading latest data...','#1e6e3a');
+        if(d&&d.record&&d.record.team){ team=migrateTeam(d.record.team); saveData(); render(); }
+        setTimeout(function(){ closeModal('cloud-modal'); showCloudStatus('Cloud connected ✓'); },1200);
+      })
+      .catch(function(){ showModalStatus('Could not connect — check your key','#d93025'); });
+  } else {
+    // Create a new bin with current data
+    var headers={'Content-Type':'application/json','X-Master-Key':API_KEY,'X-Bin-Name':'TeamTracker','X-Bin-Private':'false'};
+    fetch(JSONBIN_BASE+'/b',{method:'POST',headers:headers,body:JSON.stringify({team:team})})
+      .then(function(r){
+        if(!r.ok) throw new Error('Failed');
+        return r.json();
+      })
+      .then(function(d){
+        BIN_ID=d.metadata.id;
+        localStorage.setItem('tt_bin_id',BIN_ID);
+        localStorage.setItem('tt_api_key',API_KEY);
+        document.getElementById('setup-bin-id').value=BIN_ID;
+        document.getElementById('bin-id-field').style.display='block';
+        document.getElementById('cloud-disconnect-btn').style.display='inline-block';
+        showModalStatus('Cloud connected! Bin ID: '+BIN_ID,'#1e6e3a');
+        setTimeout(function(){ closeModal('cloud-modal'); showCloudStatus('Cloud connected ✓'); },1800);
+      })
+      .catch(function(){ showModalStatus('Connection failed — check your Master Key','#d93025'); });
+  }
+}
+
+function disconnectCloud(){
+  if(!confirm('Disconnect cloud sync? Your local data stays safe.')) return;
+  API_KEY=''; BIN_ID='';
+  localStorage.removeItem('tt_api_key'); localStorage.removeItem('tt_bin_id');
+  closeModal('cloud-modal');
+  showCloudStatus('Cloud disconnected');
+  var btn=document.getElementById('cloud-btn'); btn.style.color=''; btn.style.borderColor='';
+}
+
+function showModalStatus(msg, color){
+  var el=document.getElementById('cloud-modal-status');
+  el.textContent=msg; el.style.color=color;
+  el.style.background=color==='#1e6e3a'?'#e6f4ea':'#fdf2f0';
+  el.style.display='block';
+}
+
+function exportSnapshot(){
+  // Read the current HTML, find the defaultTeam array and replace it with live team data
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', window.location.href, true);
+  xhr.onload = function(){
+    var src = xhr.responseText;
+    // Replace the defaultTeam declaration with current live data
+    var teamJson = JSON.stringify(team, null, 2);
+    // Replace var defaultTeam = [...]; with current data
+    var newSrc = src.replace(
+      /var defaultTeam\s*=\s*\[[\s\S]*?\];/,
+      'var defaultTeam = ' + teamJson + ';'
+    );
+    // Also clear any saved localStorage keys so the exported file loads defaultTeam fresh
+    newSrc = newSrc.replace(
+      /var _savedKey=localStorage\.getItem\('tt_api_key'\);[\s\S]*?if\(_savedBin\) BIN_ID=_savedBin;/,
+      "var _savedKey=null; var _savedBin=null; API_KEY=''; BIN_ID='';"
+    );
+    // Download it
+    var blob = new Blob([newSrc], {type:'text/html'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    var today = new Date();
+    var stamp = today.getFullYear()+'-'+(today.getMonth()+1).toString().padStart(2,'0')+'-'+today.getDate().toString().padStart(2,'0');
+    a.download = 'team-tracker-'+stamp+'.html';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  xhr.onerror = function(){
+    // Fallback: build from scratch using current file content embedded
+    alert('Export failed — try opening the file directly in Chrome or Edge.');
+  };
+  xhr.send();
+}
+
+function closeModal(id){document.getElementById(id).style.display='none';}
+document.querySelectorAll('.modal-overlay').forEach(function(bg){
+  bg.addEventListener('click',function(e){if(e.target===bg)bg.style.display='none';});
+});
+
+window.addEventListener('load', function(){
+  buildMap();
+  if(!API_KEY || !BIN_ID){ render(); }
+});
+</script>
+</body>
+</html>
